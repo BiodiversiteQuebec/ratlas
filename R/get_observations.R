@@ -43,6 +43,10 @@ get_observations <- function(id_observations = NULL, year = NULL,
                              id_regions = NULL, polygon = NULL,
                              geometry = TRUE, ...) {
 
+  # Only column filters are accepted in `...`, internal options (.page_limit, .token, ...) are not
+  unsupported <- grep("^\\.", names(list(...)), value = TRUE)
+  if (length(unsupported) > 0) stop("Bad input: unsupported argument(s): ", paste(unsupported, collapse = ", "))
+
   # Verify that conflicting parameters are not provided together
   if (!is.null(id_regions) && !is.null(polygon)) stop("Bad input: use either `id_regions` or `polygon`, not both")
 
@@ -70,7 +74,6 @@ get_observations <- function(id_observations = NULL, year = NULL,
 
   # Safeguard against downloading the whole table (~50M rows) by accident
   column_filters <- setdiff(names(filters), POSTGREST_QUERY_PARAMETERS)
-  column_filters <- column_filters[!startsWith(column_filters, ".")]
   if (length(column_filters) == 0 && is.null(id_regions) && is.null(polygon) && is.null(filters$limit)) {
     stop("Bad input: provide at least one filter or a `limit` (e.g. `limit = 100` for a sample)")
   }
@@ -95,4 +98,3 @@ get_observations <- function(id_observations = NULL, year = NULL,
                                   output_geometry = geometry), filters))
   }
 }
-
