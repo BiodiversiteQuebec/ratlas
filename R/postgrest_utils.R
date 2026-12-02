@@ -1,25 +1,19 @@
 postgrest_resp_to_data <- function(response, output_flatten = TRUE) {
+  # Inserts and void functions answer without a body: return the response
+  if (!httr2::resp_has_body(response)) return(response)
 
-  # Check if response is from a POST
-  if (response$method == "POST" && length(response$body) == 0) {
-    return(response)
-  }
-  # Get the response body as text
-  textresp <- httr2::resp_body_string(response, encoding = "UTF-8")
+  text <- httr2::resp_body_string(response, encoding = "UTF-8")
+  # Media type without its parameters, e.g. "application/json" (NA if absent)
+  type <- httr2::resp_content_type(response)
 
-  # Check the content type of the response
-  content_type <- httr2::resp_headers(response)$`content-type`
-  if (!is.null(content_type) && grepl("application/geo\\+json", content_type)) {
-    if (grepl('"features"\\s*:\\s*\\[\\s*\\]', textresp)) return(tibble::tibble())
-    data <- sf::st_read(textresp, quiet = TRUE)
-    return(data)
-  } else if (!is.null(content_type) && grepl("application/json", content_type)) {
-    data <- jsonlite::fromJSON(textresp, flatten = output_flatten)
-    data <- tibble::as_tibble(data)
-    return(data)
-  } else {
-    return(textresp)
+  if (identical(type, "application/geo+json")) {
+    if (grepl('"features"\\s*:\\s*\\[\\s*\\]', text)) return(tibble::tibble())
+    return(sf::st_read(text, quiet = TRUE))
   }
+  if (identical(type, "application/json")) {
+    return(tibble::as_tibble(jsonlite::fromJSON(text, flatten = output_flatten)))
+  }
+  text
 }
 
 # Single place where requests to the API are built. HTTP errors (4xx/5xx) are
@@ -67,11 +61,15 @@ postgrest_read_paged <- function(url, query, header, body = NULL,
   n_pages <- ceiling(total / page_limit)
   page_size <- min(page_limit, total)
 
+  # Retries are disabled on purpose: in req_perform_parallel(), httr2 retries
+  # 429/503 responses without enforcing max_tries, so a down API would make the
+  # download hang forever. Network failures are never retried in parallel.
   reqs <- lapply(seq_len(n_pages), function(page) {
     offset <- (page - 1) * page_size
-    postgrest_page_req(url, query, header, body,
-                       offset = offset,
-                       limit = min(page_size, total - offset))
+    query$offset <- format(offset, scientific = FALSE)
+    query$limit <- format(min(page_size, total - offset), scientific = FALSE)
+    postgrest_request(url, header, query, body) |>
+      httr2::req_retry(max_tries = 1, is_transient = \(resp) FALSE)
   })
 
   debug <- isTRUE(as.logical(Sys.getenv("DEBUG")))
@@ -118,23 +116,12 @@ postgrest_query_filter <- function(parameters) {
     }
     if (length(parameters[[name]]) > 1) {
       v_array <- paste0(postgrest_escape(parameters[[name]]), collapse = ",")
-      parameters[[name]] <- paste0("in.(", v_array, ")", sep = "")
+      parameters[[name]] <- paste0("in.(", v_array, ")")
     } else {
       parameters[[name]] <- paste0("eq.", postgrest_escape(parameters[[name]]))
     }
   }
   return(parameters)
-}
-
-postgrest_page_req <- function(url, query, header, body = NULL, offset, limit) {
-  query$limit <- format(limit, scientific = FALSE)
-  query$offset <- format(offset, scientific = FALSE)
-
-  # Retries are disabled on purpose: in req_perform_parallel(), httr2 retries
-  # 429/503 responses without enforcing max_tries, so a down API would make the
-  # download hang forever. Network failures are never retried in parallel.
-  postgrest_request(url, header, query, body) |>
-    httr2::req_retry(max_tries = 1, is_transient = \(resp) FALSE)
 }
 
 postgrest_get_table_count <- function(url, query = list(), header = list(), body = NULL) {
