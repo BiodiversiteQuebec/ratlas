@@ -39,7 +39,7 @@ test_that("non-JSON or empty error bodies keep the HTTP status", {
 
 test_that("a failed page stops the paginated download instead of retrying", {
   # httr2 retries 503 without limit in parallel unless retries are disabled:
-  # if this test hangs, postgrest_page_req() lost its req_retry() settings
+  # if this test hangs, postgrest_read_paged() lost its req_retry() settings
   mock <- function(req) httr2::response(503)
   testthat::expect_error(
     httr2::with_mocked_responses(

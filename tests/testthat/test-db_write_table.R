@@ -111,11 +111,11 @@ test_that("POST request to observations is built correctly", {
   # Response is surfaced (empty POST body -> raw response returned)
   testthat::expect_true(httr2::resp_status(response) == 201)
 
-  # Request was built as expected. The URL carries the pagination query
-  # (?limit=...), so match the path rather than anchoring on end-of-string.
+  # Request was built as expected. The URL may carry query parameters, so match
+  # the path rather than anchoring on end-of-string.
   testthat::expect_match(env$req$url, "/observations(\\?|$)")
-  # postgrest_post() does not set $method explicitly; httr2 infers POST from the
-  # JSON body at perform time, so query the effective method via req_get_method.
+  # postgrest_request() does not set $method explicitly; httr2 infers POST from
+  # the JSON body at perform time, so query the effective method via req_get_method.
   testthat::expect_equal(httr2::req_get_method(env$req), "POST")
   testthat::expect_equal(env$req$body$type, "json")
   testthat::expect_equal(
