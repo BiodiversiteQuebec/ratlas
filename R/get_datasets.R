@@ -36,6 +36,8 @@ get_datasets <- function(
   query <- list(...)
   query$table_name <- "datasets"
   query$schema <- "api"
+  # Paged downloads need a stable order, see postgrest_read_paged()
+  if (is.null(query$order)) query$order <- "id_datasets"
 
   if (! is.null(id_datasets)) {
     query$id_datasets <- id_datasets

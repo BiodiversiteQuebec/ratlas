@@ -58,9 +58,26 @@ paged_mock <- function(bodies, content_type) {
 read_two_pages <- function(mock) {
   httr2::with_mocked_responses(
     mock,
-    postgrest_read_paged(DUMMY_URL, query = list(), header = list(), limit = 2, page_limit = 1)
+    postgrest_read_paged(DUMMY_URL, query = list(order = "id"), header = list(), limit = 2, page_limit = 1)
   )
 }
+
+test_that("paging without order fails before any request", {
+  testthat::expect_error(
+    postgrest_read_paged(DUMMY_URL, query = list(), header = list(), limit = 20, page_limit = 10),
+    regexp = "without `order`"
+  )
+  # A single page needs no order
+  mock <- function(req) {
+    httr2::response(200, headers = list("content-type" = "application/json"),
+                    body = charToRaw('[{"id":1}]'))
+  }
+  out <- httr2::with_mocked_responses(
+    mock,
+    postgrest_read_paged(DUMMY_URL, query = list(), header = list(), limit = 5, page_limit = 10)
+  )
+  testthat::expect_equal(nrow(out), 1)
+})
 
 test_that("pages with different columns are bound together", {
   # A nested field null on a whole page is parsed as one NA column, while the
@@ -93,7 +110,7 @@ test_that("a failed page stops the paginated download instead of retrying", {
   testthat::expect_error(
     httr2::with_mocked_responses(
       mock,
-      postgrest_read_paged(DUMMY_URL, query = list(), header = list(), limit = 20, page_limit = 10)
+      postgrest_read_paged(DUMMY_URL, query = list(order = "id"), header = list(), limit = 20, page_limit = 10)
     ),
     class = "httr2_http_503"
   )

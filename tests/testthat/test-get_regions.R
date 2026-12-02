@@ -20,3 +20,20 @@ test_that("Exclude geometry works", {
   # Expect not sf object
   expect_true(all(class(results) != "sf"))
 })
+
+test_that("regions are requested in a stable order", {
+  # Mocked, nothing is sent: records the URL of every request (count and pages)
+  urls <- character()
+  mock <- function(req) {
+    urls <<- c(urls, req$url)
+    httr2::response(200, headers = list("content-type" = "application/json", "Content-Range" = "0-0/1"),
+                    body = charToRaw("[]"))
+  }
+  httr2::with_mocked_responses(mock, get_regions(geometry = FALSE))
+  expect_true(all(grepl("order=id_regions", urls, fixed = TRUE)))
+
+  # An order given by the user is kept
+  urls <- character()
+  httr2::with_mocked_responses(mock, get_regions(geometry = FALSE, order = "name"))
+  expect_true(all(grepl("order=name", urls, fixed = TRUE)))
+})

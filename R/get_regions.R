@@ -40,6 +40,8 @@ get_regions <- function(
   query <- list(...)
   query$table_name <- "regions"
   query$schema <- "api"
+  # Paged downloads need a stable order, see postgrest_read_paged()
+  if (is.null(query$order)) query$order <- "id_regions"
 
   if (! is.null(id_regions)) {
     query$id_regions <- id_regions
