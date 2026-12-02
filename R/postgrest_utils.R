@@ -88,7 +88,19 @@ postgrest_read_paged <- function(url, query, header, body = NULL,
 
   pages <- Filter(function(p) nrow(p) > 0, pages)
   if (length(pages) == 0) return(tibble::tibble())
-  do.call(rbind,pages)
+
+  # Pages are parsed one by one, so a column null on a whole page carries no
+  # type: GDAL makes it character, which would clash with the other pages. As
+  # logical NA, bind_rows() gives it the type of the pages that have values.
+  # bind_rows() also fills columns missing from a page (e.g. a nested field
+  # null on a whole page, so not flattened).
+  pages <- lapply(pages, function(p) {
+    for (col in names(p)) {
+      if (is.atomic(p[[col]]) && all(is.na(p[[col]]))) p[[col]] <- NA
+    }
+    p
+  })
+  dplyr::bind_rows(pages)
 }
 
 # Formats values for a PostgREST filter. Whole numbers are never sent in

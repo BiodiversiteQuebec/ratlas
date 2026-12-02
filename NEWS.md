@@ -16,6 +16,7 @@
 * Stricter validation of input parameters.
 * HTTP errors are now raised as typed httr2 conditions (e.g. `httr2_http_401`), and keep their status code even when the server returns a non-JSON body (e.g. a proxy error page).
 * Single-value filters containing a comma, quote or parenthesis (e.g. `"Smith, John"`) no longer match nothing: values are now only quoted inside `in.(...)` lists.
+* Paginated downloads keep consistent column types when a field is null on a whole page: with `geometry = TRUE`, such a column was silently converted to character, and nested fields could make the download fail.
 * Updated tests to match the new endpoints.
 
 # ratlas 2.1.2
