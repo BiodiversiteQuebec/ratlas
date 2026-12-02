@@ -54,8 +54,9 @@ get_taxa <- function(
   if (n_inputs != 1) stop("Bad input: provide exactly one of `id_taxa_obs`, `group_name`, `scientific_name` or `vernacular_name`")
 
   if (! is.null(id_taxa_obs)) {
-    # Paged downloads need a stable order, see postgrest_read_paged()
-    if (is.null(filters$order)) filters$order <- "id_taxa_obs"
+    # The key always ends the order, so ties in a user order can't make pages
+    # overlap or miss rows, see postgrest_read_paged()
+    filters$order <- paste(c(filters$order, "id_taxa_obs"), collapse = ",")
     return(do.call(db_read_table, c(list(table_name = "taxa", schema = "api",
                                          id_taxa_obs = id_taxa_obs), filters)))
   }

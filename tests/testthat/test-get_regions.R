@@ -29,11 +29,14 @@ test_that("regions are requested in a stable order", {
     httr2::response(200, headers = list("content-type" = "application/json", "Content-Range" = "0-0/1"),
                     body = charToRaw("[]"))
   }
+  orders <- function() {
+    unique(vapply(urls, \(u) httr2::url_parse(u)$query$order, character(1), USE.NAMES = FALSE))
+  }
   httr2::with_mocked_responses(mock, get_regions(geometry = FALSE))
-  expect_true(all(grepl("order=id_regions", urls, fixed = TRUE)))
+  expect_equal(orders(), "id_regions")
 
-  # An order given by the user is kept
+  # An order given by the user is kept, with the key to break ties
   urls <- character()
   httr2::with_mocked_responses(mock, get_regions(geometry = FALSE, order = "name"))
-  expect_true(all(grepl("order=name", urls, fixed = TRUE)))
+  expect_equal(orders(), "name,id_regions")
 })

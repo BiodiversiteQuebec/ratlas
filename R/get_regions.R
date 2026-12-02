@@ -40,8 +40,9 @@ get_regions <- function(
   query <- list(...)
   query$table_name <- "regions"
   query$schema <- "api"
-  # Paged downloads need a stable order, see postgrest_read_paged()
-  if (is.null(query$order)) query$order <- "id_regions"
+  # The key always ends the order, so ties in a user order can't make pages
+  # overlap or miss rows, see postgrest_read_paged()
+  query$order <- paste(c(query$order, "id_regions"), collapse = ",")
 
   if (! is.null(id_regions)) {
     query$id_regions <- id_regions

@@ -36,8 +36,9 @@ get_datasets <- function(
   query <- list(...)
   query$table_name <- "datasets"
   query$schema <- "api"
-  # Paged downloads need a stable order, see postgrest_read_paged()
-  if (is.null(query$order)) query$order <- "id_datasets"
+  # The key always ends the order, so ties in a user order can't make pages
+  # overlap or miss rows, see postgrest_read_paged()
+  query$order <- paste(c(query$order, "id_datasets"), collapse = ",")
 
   if (! is.null(id_datasets)) {
     query$id_datasets <- id_datasets

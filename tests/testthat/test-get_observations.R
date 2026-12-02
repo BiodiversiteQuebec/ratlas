@@ -141,3 +141,23 @@ test_that("calling without any filter or limit is rejected", {
   testthat::expect_error(get_observations(), "at least one filter")
   testthat::expect_error(get_observations(geometry = FALSE), "at least one filter")
 })
+
+test_that("a user order is kept, with id_observations to break ties", {
+  # Mocked, nothing is sent: records the URL of every request (count and pages)
+  urls <- character()
+  mock <- function(req) {
+    urls <<- c(urls, req$url)
+    httr2::response(200, headers = list("content-type" = "application/json", "Content-Range" = "0-0/1"),
+                    body = charToRaw("[]"))
+  }
+  orders <- function() {
+    unique(vapply(urls, \(u) httr2::url_parse(u)$query$order, character(1), USE.NAMES = FALSE))
+  }
+
+  httr2::with_mocked_responses(mock, get_observations(id_taxa_obs = 1))
+  testthat::expect_equal(orders(), "id_observations")
+
+  urls <- character()
+  httr2::with_mocked_responses(mock, get_observations(id_taxa_obs = 1, order = c("year_obs", "month_obs.desc")))
+  testthat::expect_equal(orders(), "year_obs,month_obs.desc,id_observations")
+})
