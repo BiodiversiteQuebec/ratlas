@@ -14,6 +14,7 @@
 ## Minor improvements and fixes
 
 * Stricter validation of input parameters.
+* HTTP errors are now raised as typed httr2 conditions (e.g. `httr2_http_401`), and keep their status code even when the server returns a non-JSON body (e.g. a proxy error page).
 * Updated tests to match the new endpoints.
 
 # ratlas 2.1.2
