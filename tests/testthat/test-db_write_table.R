@@ -191,7 +191,7 @@ test_that("Duplicate rows fails", {
       ),
       db_write_table("observations", data, .host = TEST_HOST, .token = TEST_TOKEN)
     ),
-    regexp = "HTTP error: 409"
+    class = "httr2_http_409"
   )
 })
 
@@ -211,6 +211,6 @@ test_that("Unexistant foreign key fails", {
       ),
       db_write_table("observations", data, .host = TEST_HOST, .token = TEST_TOKEN)
     ),
-    regexp = "HTTP error: 409"
+    class = "httr2_http_409"
   )
 })

@@ -52,9 +52,6 @@ db_write_table <- function(
   # Post to the database
   response <-  postgrest_post(url = url, header = header, data = data, params = list(...), page_limit = .page_limit)
 
-  # Check response for error
-  postgrest_stop_if_err(response)
-
   # Parse response using
   out <- postgrest_resp_to_data(response)
 
@@ -68,16 +65,7 @@ postgrest_post <- function(url, header, data, params = list(), page_limit = NULL
     params$limit <- page_limit
   }
 
-  # Prepare the request
-  req <- httr2::request(url) |>
-    httr2::req_headers(!!!header) |>
-    httr2::req_url_query(!!!params) |>
-    httr2::req_body_json(data, na = "null")
-
-  # Make the request
-  response <- req |>
-    httr2::req_error(is_error = \(resp) FALSE) |> # Disable error throwing and catch it after
+  # No retry: an insert sent twice could insert the rows twice
+  postgrest_request(url, header, query = params, body = data, na = "null") |>
     httr2::req_perform()
-
-  return(response)
 }

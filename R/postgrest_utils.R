@@ -22,22 +22,36 @@ postgrest_resp_to_data <- function(response, output_flatten = TRUE) {
   }
 }
 
-postgrest_stop_if_err <- function(response) {
-  # Check if the response indicates an error
-  if (httr2::resp_is_error(response)) {
-    # Extract the error message from the response
-    error_content <- httr2::resp_body_json(response)
+# Single place where requests to the API are built. HTTP errors (4xx/5xx) are
+# raised by httr2 itself as typed conditions (e.g. `httr2_http_409`), with the
+# PostgREST error payload added to the message by `postgrest_error_body()`.
+postgrest_request <- function(url, header, query = list(), body = NULL, ...) {
+  req <- httr2::request(url) |>
+    httr2::req_headers(!!!header) |>
+    httr2::req_url_query(!!!query) |>
+    httr2::req_error(body = postgrest_error_body)
+  if (!is.null(body)) req <- httr2::req_body_json(req, body, ...) # makes it a POST
+  req
+}
 
-    # Stop and display the error message
-    msg_parts <- c(
-      if (!is.null(error_content$code)) paste0("[", error_content$code, "]") else NULL,
-      if (!is.null(error_content$message)) error_content$message else NULL,
-      if (!is.null(error_content$details)) paste0("Details: ", error_content$details) else NULL,
-      if (!is.null(error_content$hint)) paste0("Hint: ", error_content$hint) else NULL
+# Formats PostgREST's {code, message, details, hint} error payload.
+# Must never fail: if it does, httr2 replaces the HTTP error with
+# "Failed to parse error body" and the status code is lost. Non-JSON bodies
+# (e.g. a proxy error page) return NULL, and httr2 still shows the status.
+postgrest_error_body <- function(resp) {
+  tryCatch({
+    content <- httr2::resp_body_json(resp)
+    if (!is.list(content)) return(NULL)
+
+    code <- if (!is.null(content[["code"]])) paste0("[", content[["code"]], "] ")
+    parts <- c(
+      trimws(paste0(code, content[["message"]])),
+      if (!is.null(content[["details"]])) paste0("Details: ", content[["details"]]),
+      if (!is.null(content[["hint"]])) paste0("Hint: ", content[["hint"]])
     )
-    formatted_message <- paste(Filter(Negate(is.null), msg_parts), collapse = " | ")
-    stop("HTTP error: ", response$status_code, " - ", formatted_message)
-  }
+    parts <- parts[nzchar(parts)]
+    if (length(parts) == 0) NULL else paste(parts, collapse = " | ")
+  }, error = function(e) NULL)
 }
 
 postgrest_read_paged <- function(url, query, header, body = NULL,
@@ -63,21 +77,16 @@ postgrest_read_paged <- function(url, query, header, body = NULL,
   debug <- isTRUE(as.logical(Sys.getenv("DEBUG")))
   max_active <- if (debug) 1L else max(1L, min(max_active, n_pages))
 
+  # on_error = "stop": the first failed page raises its httr2 error
+  # (e.g. `httr2_http_500`) and no new pages are started
   responses <- httr2::req_perform_parallel(
     reqs,
-    on_error = "continue",
+    on_error = "stop",
     max_active = max_active,
     progress = FALSE
   )
 
-  pages <- lapply(seq_along(responses), function(i) {
-    resp <- responses[[i]]
-    if (inherits(resp, "condition")) {
-      stop("Failed to fetch page ", i, ": ", conditionMessage(resp))
-    }
-    postgrest_stop_if_err(resp)
-    postgrest_resp_to_data(resp, output_flatten = output_flatten)
-  })
+  pages <- lapply(responses, postgrest_resp_to_data, output_flatten = output_flatten)
 
   pages <- Filter(function(p) nrow(p) > 0, pages)
   if (length(pages) == 0) return(tibble::tibble())
@@ -121,29 +130,19 @@ postgrest_page_req <- function(url, query, header, body = NULL, offset, limit) {
   query$limit <- format(limit, scientific = FALSE)
   query$offset <- format(offset, scientific = FALSE)
 
-  req <- httr2::request(url) |>
-    httr2::req_headers(!!!header) |>
-    httr2::req_url_query(!!!query)
-  if (!is.null(body)) req <- httr2::req_body_json(req, body) # makes it a POST
-
-  req |>
-    httr2::req_retry(max_tries = 3, retry_on_failure = TRUE) |>
-    httr2::req_error(is_error = ~ FALSE)
+  # Retries are disabled on purpose: in req_perform_parallel(), httr2 retries
+  # 429/503 responses without enforcing max_tries, so a down API would make the
+  # download hang forever. Network failures are never retried in parallel.
+  postgrest_request(url, header, query, body) |>
+    httr2::req_retry(max_tries = 1, is_transient = \(resp) FALSE)
 }
 
 postgrest_get_table_count <- function(url, query = list(), header = list(), body = NULL) {
   header$`Prefer` <- "count=exact"
   query$limit <- 1
 
-  req <- httr2::request(url) |>
-    httr2::req_headers(!!!header) |>
-    httr2::req_url_query(!!!query)
-  if (!is.null(body)) req <- httr2::req_body_json(req, body)
-
-  response <- req |>
-    httr2::req_error(is_error = ~ FALSE) |>
+  response <- postgrest_request(url, header, query, body) |>
     httr2::req_perform()
-  postgrest_stop_if_err(response)
   content_range <- httr2::resp_headers(response)$`Content-Range`
   as.numeric(strsplit(content_range, "/")[[1]][2])
 }
