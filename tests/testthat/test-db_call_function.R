@@ -27,7 +27,6 @@ test_that("paginated function call fetches every page without duplicates", {
   results <- db_call_function("filter_observations_wkt", schema = "api",
                               wkt = as_wkt_polygon(sherbrooke),
                               .filters = list(year_obs = 2020, month_obs = 6,
-                                              select = "id_observations",
                                               order = "id_observations"),
                               .paginate = TRUE, .page_limit = 100)
   expect_true(nrow(results) > 100)
