@@ -4,6 +4,16 @@ test_that("whole numbers are not sent in scientific notation", {
   testthat::expect_equal(postgrest_query_filter(list(id_taxa_obs = 100000))$id_taxa_obs, "eq.100000")
 })
 
+test_that("values are quoted inside in.() only", {
+  filters <- postgrest_query_filter(list(
+    name = "Smith, John",
+    names = c("Smith, John", 'say "hi"', "a\\b", "plain")
+  ))
+  # after eq. PostgREST takes the value literally, so quotes would be searched for
+  testthat::expect_equal(filters$name, "eq.Smith, John")
+  testthat::expect_equal(filters$names, 'in.("Smith, John","say \\"hi\\"","a\\\\b",plain)')
+})
+
 # HTTP errors (mocked, nothing is sent over the network)
 DUMMY_URL <- "https://dummy.test/api/observations"
 perform_mocked <- function(mock) {

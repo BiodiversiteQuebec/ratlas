@@ -91,7 +91,11 @@ postgrest_read_paged <- function(url, query, header, body = NULL,
   do.call(rbind,pages)
 }
 
-postgrest_escape <- function(x) {
+# Formats values for a PostgREST filter. Whole numbers are never sent in
+# scientific notation. `quote = TRUE` is for values inside in.(...): those
+# containing a reserved character are quoted. After eq. PostgREST takes the
+# value literally, quotes included, so single values must not be quoted.
+postgrest_escape <- function(x, quote = TRUE) {
   if (is.numeric(x)) {
     whole <- !is.na(x) & x %% 1 == 0
     out <- as.character(x)
@@ -100,8 +104,10 @@ postgrest_escape <- function(x) {
   } else {
     x <- as.character(x)
   }
-  needs <- grepl('[",()]', x)
-  x[needs] <- paste0('"', gsub('"', '\\\\"', x[needs]), '"')
+  if (quote) {
+    needs <- grepl('[",()\\\\]', x)
+    x[needs] <- paste0('"', gsub('(["\\\\])', '\\\\\\1', x[needs]), '"')
+  }
   x
 }
 
@@ -118,7 +124,7 @@ postgrest_query_filter <- function(parameters) {
       v_array <- paste0(postgrest_escape(parameters[[name]]), collapse = ",")
       parameters[[name]] <- paste0("in.(", v_array, ")")
     } else {
-      parameters[[name]] <- paste0("eq.", postgrest_escape(parameters[[name]]))
+      parameters[[name]] <- paste0("eq.", postgrest_escape(parameters[[name]], quote = FALSE))
     }
   }
   return(parameters)
