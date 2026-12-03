@@ -53,17 +53,15 @@ db_call_function <- function(function_name,
     function_name <- paste("rpc", gsub("[/\\\\]", "", function_name), sep = "/")
   }
 
-  # Prepare HTTP request with url, header abd query parameters
+  # Prepare HTTP request with url, header and query parameters
   url <- format_url(endpoint = function_name, host = .host)
 
   body <- list(...)
   query <- postgrest_query_filter(.filters)
-  limit <- query$limit
-  query$limit <- NULL
 
   header <- format_header(schema, token = .token, method = "POST")
 
-  # Overrride default header with user provided ones
+  # Override default header with user provided ones
   header <- modifyList(header, .header)
 
   if (output_geometry) header$`Accept` <- "application/geo+json"
@@ -71,6 +69,9 @@ db_call_function <- function(function_name,
   # Request that calls a function that returns a setof
   # of a table, for example: get_observations()
   if (.paginate) {
+    limit <- query$limit
+    query$limit <- NULL
+
     return(postgrest_read_paged(url, query, header, body = body,
                                 limit = limit, output_flatten = output_flatten,
                                 page_limit = .page_limit, max_active = .max_active))
