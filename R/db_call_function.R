@@ -48,7 +48,7 @@ db_call_function <- function(function_name,
 
   # Prefix the function name with 'rpc' if it is not already the case
   # as required by PostgREST syntax for functions
-  if (!grepl("^rpc", function_name)) {
+  if (!grepl("^rpc/", function_name)) {
     # Strip name for "/" or "\" characters
     function_name <- paste("rpc", gsub("[/\\\\]", "", function_name), sep = "/")
   }
