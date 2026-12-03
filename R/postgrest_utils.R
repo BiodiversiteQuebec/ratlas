@@ -44,11 +44,15 @@ postgrest_read_paged <- function(url, query, header, body = NULL,
                                  limit = NULL, output_flatten = TRUE,
                                  page_limit = 10000, max_active = 4) {
 
+  # User-supplied offset is the starting row; page offsets are added to it
+  base_offset <- if (is.null(query$offset)) 0 else as.numeric(query$offset)
+  query$offset <- NULL
+
   # Total rows to fetch: user limit if given, otherwise ask the server
   total <- if (!is.null(limit)) limit else
-    postgrest_get_table_count(url, query, header, body)
+    postgrest_get_table_count(url, query, header, body) - base_offset
 
-  if (total == 0) return(tibble::tibble())
+  if (total <= 0) return(tibble::tibble())
 
   n_pages <- ceiling(total / page_limit)
   page_size <- min(page_limit, total)
@@ -56,11 +60,11 @@ postgrest_read_paged <- function(url, query, header, body = NULL,
   reqs <- lapply(seq_len(n_pages), function(page) {
     offset <- (page - 1) * page_size
     postgrest_page_req(url, query, header, body,
-                       offset = offset,
+                       offset = base_offset + offset,
                        limit = min(page_size, total - offset))
   })
 
-  debug <- isTRUE(as.logical(Sys.getenv("DEBUG")))
+  debug <- isTRUE(as.logical(Sys.getenv("RATLAS_DEBUG")))
   max_active <- if (debug) 1L else max(1L, min(max_active, n_pages))
 
   responses <- httr2::req_perform_parallel(
