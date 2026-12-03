@@ -126,6 +126,21 @@ test_that("POST request to observations is built correctly", {
   testthat::expect_equal(env$req$headers$`Content-Profile`, "public")
 })
 
+test_that("no Authorization header is sent when token is empty or NULL", {
+  env <- new.env()
+  data <- as.list(random_data("observations", 1))
+
+  for (token in list("", NULL)) {
+    httr2::with_mocked_responses(
+      mock = capturing_mock(env),
+      db_write_table("observations", data, .host = TEST_HOST, .token = token)
+    )
+    testthat::expect_null(
+      httr2::req_get_headers(env$req, "reveal")$Authorization
+    )
+  }
+})
+
 test_that("data.frame payloads (single and multiple rows) are sent verbatim", {
   env <- new.env()
 
