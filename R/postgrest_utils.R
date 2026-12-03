@@ -1,43 +1,51 @@
 postgrest_resp_to_data <- function(response, output_flatten = TRUE) {
+  # Inserts and void functions answer without a body: return the response
+  if (!httr2::resp_has_body(response)) return(response)
 
-  # Check if response is from a POST
-  if (response$method == "POST" && length(response$body) == 0) {
-    return(response)
-  }
-  # Get the response body as text
-  textresp <- httr2::resp_body_string(response, encoding = "UTF-8")
+  text <- httr2::resp_body_string(response, encoding = "UTF-8")
+  # Media type without its parameters, e.g. "application/json" (NA if absent)
+  type <- httr2::resp_content_type(response)
 
-  # Check the content type of the response
-  content_type <- httr2::resp_headers(response)$`content-type`
-  if (!is.null(content_type) && grepl("application/geo\\+json", content_type)) {
-    if (grepl('"features"\\s*:\\s*\\[\\s*\\]', textresp)) return(tibble::tibble())
-    data <- sf::st_read(textresp, quiet = TRUE)
-    return(data)
-  } else if (!is.null(content_type) && grepl("application/json", content_type)) {
-    data <- jsonlite::fromJSON(textresp, flatten = output_flatten)
-    data <- tibble::as_tibble(data)
-    return(data)
-  } else {
-    return(textresp)
+  if (identical(type, "application/geo+json")) {
+    if (grepl('"features"\\s*:\\s*\\[\\s*\\]', text)) return(tibble::tibble())
+    return(sf::st_read(text, quiet = TRUE))
   }
+  if (identical(type, "application/json")) {
+    return(tibble::as_tibble(jsonlite::fromJSON(text, flatten = output_flatten)))
+  }
+  text
 }
 
-postgrest_stop_if_err <- function(response) {
-  # Check if the response indicates an error
-  if (httr2::resp_is_error(response)) {
-    # Extract the error message from the response
-    error_content <- httr2::resp_body_json(response)
+# Single place where requests to the API are built. HTTP errors (4xx/5xx) are
+# raised by httr2 itself as typed conditions (e.g. `httr2_http_409`), with the
+# PostgREST error payload added to the message by `postgrest_error_body()`.
+postgrest_request <- function(url, header, query = list(), body = NULL, ...) {
+  req <- httr2::request(url) |>
+    httr2::req_headers(!!!header) |>
+    httr2::req_url_query(!!!query) |>
+    httr2::req_error(body = postgrest_error_body)
+  if (!is.null(body)) req <- httr2::req_body_json(req, body, ...) # makes it a POST
+  req
+}
 
-    # Stop and display the error message
-    msg_parts <- c(
-      if (!is.null(error_content$code)) paste0("[", error_content$code, "]") else NULL,
-      if (!is.null(error_content$message)) error_content$message else NULL,
-      if (!is.null(error_content$details)) paste0("Details: ", error_content$details) else NULL,
-      if (!is.null(error_content$hint)) paste0("Hint: ", error_content$hint) else NULL
+# Formats PostgREST's {code, message, details, hint} error payload.
+# Must never fail: if it does, httr2 replaces the HTTP error with
+# "Failed to parse error body" and the status code is lost. Non-JSON bodies
+# (e.g. a proxy error page) return NULL, and httr2 still shows the status.
+postgrest_error_body <- function(resp) {
+  tryCatch({
+    content <- httr2::resp_body_json(resp)
+    if (!is.list(content)) return(NULL)
+
+    code <- if (!is.null(content[["code"]])) paste0("[", content[["code"]], "] ")
+    parts <- c(
+      trimws(paste0(code, content[["message"]])),
+      if (!is.null(content[["details"]])) paste0("Details: ", content[["details"]]),
+      if (!is.null(content[["hint"]])) paste0("Hint: ", content[["hint"]])
     )
-    formatted_message <- paste(Filter(Negate(is.null), msg_parts), collapse = " | ")
-    stop("HTTP error: ", response$status_code, " - ", formatted_message)
-  }
+    parts <- parts[nzchar(parts)]
+    if (length(parts) == 0) NULL else paste(parts, collapse = " | ")
+  }, error = function(e) NULL)
 }
 
 postgrest_read_paged <- function(url, query, header, body = NULL,
@@ -53,38 +61,53 @@ postgrest_read_paged <- function(url, query, header, body = NULL,
   n_pages <- ceiling(total / page_limit)
   page_size <- min(page_limit, total)
 
+  # Retries are disabled on purpose: in req_perform_parallel(), httr2 retries
+  # 429/503 responses without enforcing max_tries, so a down API would make the
+  # download hang forever. Network failures are never retried in parallel.
   reqs <- lapply(seq_len(n_pages), function(page) {
     offset <- (page - 1) * page_size
-    postgrest_page_req(url, query, header, body,
-                       offset = offset,
-                       limit = min(page_size, total - offset))
+    query$offset <- format(offset, scientific = FALSE)
+    query$limit <- format(min(page_size, total - offset), scientific = FALSE)
+    postgrest_request(url, header, query, body) |>
+      httr2::req_retry(max_tries = 1, is_transient = \(resp) FALSE)
   })
 
   debug <- isTRUE(as.logical(Sys.getenv("DEBUG")))
   max_active <- if (debug) 1L else max(1L, min(max_active, n_pages))
 
+  # on_error = "stop": the first failed page raises its httr2 error
+  # (e.g. `httr2_http_500`) and no new pages are started
   responses <- httr2::req_perform_parallel(
     reqs,
-    on_error = "continue",
+    on_error = "stop",
     max_active = max_active,
     progress = FALSE
   )
 
-  pages <- lapply(seq_along(responses), function(i) {
-    resp <- responses[[i]]
-    if (inherits(resp, "condition")) {
-      stop("Failed to fetch page ", i, ": ", conditionMessage(resp))
-    }
-    postgrest_stop_if_err(resp)
-    postgrest_resp_to_data(resp, output_flatten = output_flatten)
-  })
+  pages <- lapply(responses, postgrest_resp_to_data, output_flatten = output_flatten)
 
   pages <- Filter(function(p) nrow(p) > 0, pages)
   if (length(pages) == 0) return(tibble::tibble())
-  do.call(rbind,pages)
+
+  # Pages are parsed one by one, so a column null on a whole page carries no
+  # type: GDAL makes it character, which would clash with the other pages. As
+  # logical NA, bind_rows() gives it the type of the pages that have values.
+  # bind_rows() also fills columns missing from a page (e.g. a nested field
+  # null on a whole page, so not flattened).
+  pages <- lapply(pages, function(p) {
+    for (col in names(p)) {
+      if (is.atomic(p[[col]]) && all(is.na(p[[col]]))) p[[col]] <- NA
+    }
+    p
+  })
+  dplyr::bind_rows(pages)
 }
 
-postgrest_escape <- function(x) {
+# Formats values for a PostgREST filter. Whole numbers are never sent in
+# scientific notation. `quote = TRUE` is for values inside in.(...): those
+# containing a reserved character are quoted. After eq. PostgREST takes the
+# value literally, quotes included, so single values must not be quoted.
+postgrest_escape <- function(x, quote = TRUE) {
   if (is.numeric(x)) {
     whole <- !is.na(x) & x %% 1 == 0
     out <- as.character(x)
@@ -93,8 +116,10 @@ postgrest_escape <- function(x) {
   } else {
     x <- as.character(x)
   }
-  needs <- grepl('[",()]', x)
-  x[needs] <- paste0('"', gsub('"', '\\\\"', x[needs]), '"')
+  if (quote) {
+    needs <- grepl('[",()\\\\]', x)
+    x[needs] <- paste0('"', gsub('(["\\\\])', '\\\\\\1', x[needs]), '"')
+  }
   x
 }
 
@@ -109,41 +134,20 @@ postgrest_query_filter <- function(parameters) {
     }
     if (length(parameters[[name]]) > 1) {
       v_array <- paste0(postgrest_escape(parameters[[name]]), collapse = ",")
-      parameters[[name]] <- paste0("in.(", v_array, ")", sep = "")
+      parameters[[name]] <- paste0("in.(", v_array, ")")
     } else {
-      parameters[[name]] <- paste0("eq.", postgrest_escape(parameters[[name]]))
+      parameters[[name]] <- paste0("eq.", postgrest_escape(parameters[[name]], quote = FALSE))
     }
   }
   return(parameters)
-}
-
-postgrest_page_req <- function(url, query, header, body = NULL, offset, limit) {
-  query$limit <- format(limit, scientific = FALSE)
-  query$offset <- format(offset, scientific = FALSE)
-
-  req <- httr2::request(url) |>
-    httr2::req_headers(!!!header) |>
-    httr2::req_url_query(!!!query)
-  if (!is.null(body)) req <- httr2::req_body_json(req, body) # makes it a POST
-
-  req |>
-    httr2::req_retry(max_tries = 3, retry_on_failure = TRUE) |>
-    httr2::req_error(is_error = ~ FALSE)
 }
 
 postgrest_get_table_count <- function(url, query = list(), header = list(), body = NULL) {
   header$`Prefer` <- "count=exact"
   query$limit <- 1
 
-  req <- httr2::request(url) |>
-    httr2::req_headers(!!!header) |>
-    httr2::req_url_query(!!!query)
-  if (!is.null(body)) req <- httr2::req_body_json(req, body)
-
-  response <- req |>
-    httr2::req_error(is_error = ~ FALSE) |>
+  response <- postgrest_request(url, header, query, body) |>
     httr2::req_perform()
-  postgrest_stop_if_err(response)
   content_range <- httr2::resp_headers(response)$`Content-Range`
   as.numeric(strsplit(content_range, "/")[[1]][2])
 }

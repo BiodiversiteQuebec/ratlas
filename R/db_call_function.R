@@ -77,13 +77,8 @@ db_call_function <- function(function_name,
   }
 
   # Single request, for example get_taxa
-  response <- httr2::request(url) |>
-    httr2::req_headers(!!!header) |>
-    httr2::req_url_query(!!!query) |>
-    httr2::req_body_json(body) |>
-    httr2::req_error(is_error = ~ FALSE) |>
+  response <- postgrest_request(url, header, query, body = body) |>
     httr2::req_perform()
 
-  postgrest_stop_if_err(response)
   postgrest_resp_to_data(response, output_flatten = output_flatten)
 }
