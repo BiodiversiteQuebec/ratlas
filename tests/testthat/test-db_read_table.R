@@ -14,6 +14,35 @@ test_that("no pagination on limited query", {
   testthat::expect_true(nrow(results) == 100)
 })
 
+test_that("offset is applied with limit", {
+  reference <- db_read_table(table_name = "taxa_obs", select = "id",
+                             order = "id", limit = 15)
+  results <- db_read_table(table_name = "taxa_obs", select = "id",
+                           order = "id", limit = 10, offset = 5)
+  testthat::expect_equal(results$id, reference$id[6:15])
+})
+
+test_that("offset is applied across pages", {
+  reference <- db_read_table(table_name = "taxa_obs", select = "id",
+                             order = "id", limit = 15)
+  results <- db_read_table(table_name = "taxa_obs", select = "id",
+                           order = "id", limit = 10, offset = 5,
+                           .page_limit = 3)
+  testthat::expect_equal(results$id, reference$id[6:15])
+})
+
+test_that("offset without limit returns remaining rows", {
+  n_total <- nrow(db_read_table(table_name = "taxa_obs", select = "id"))
+  results <- db_read_table(table_name = "taxa_obs", select = "id",
+                           order = "id", offset = n_total - 3)
+  testthat::expect_equal(nrow(results), 3)
+})
+
+test_that("offset past the end returns an empty tibble", {
+  results <- db_read_table(table_name = "taxa_obs", offset = 1e9)
+  testthat::expect_equal(nrow(results), 0)
+})
+
 test_that("error on bad schema argument", {
   testthat::expect_error(
                          db_read_table(table_name = "taxa", schema = "bad_schema"),
