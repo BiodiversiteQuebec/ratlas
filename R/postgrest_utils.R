@@ -52,11 +52,15 @@ postgrest_read_paged <- function(url, query, header, body = NULL,
                                  limit = NULL, output_flatten = TRUE,
                                  page_limit = 10000, max_active = 4) {
 
+  # User-supplied offset is the starting row; page offsets are added to it
+  base_offset <- if (is.null(query$offset)) 0 else as.numeric(query$offset)
+  query$offset <- NULL
+
   # Total rows to fetch: user limit if given, otherwise ask the server
   total <- if (!is.null(limit)) limit else
-    postgrest_get_table_count(url, query, header, body)
+    postgrest_get_table_count(url, query, header, body) - base_offset
 
-  if (total == 0) return(tibble::tibble())
+  if (total <= 0) return(tibble::tibble())
 
   # Pages are cut with offset, which is only reliable if rows come in a fixed
   # order: without one, Postgres can return rows in a different order for each
@@ -73,7 +77,7 @@ postgrest_read_paged <- function(url, query, header, body = NULL,
   # download hang forever. Network failures are never retried in parallel.
   reqs <- lapply(seq_len(n_pages), function(page) {
     offset <- (page - 1) * page_size
-    query$offset <- format(offset, scientific = FALSE)
+    query$offset <- format(base_offset + offset, scientific = FALSE)
     query$limit <- format(min(page_size, total - offset), scientific = FALSE)
     postgrest_request(url, header, query, body) |>
       httr2::req_retry(max_tries = 1, is_transient = \(resp) FALSE)
