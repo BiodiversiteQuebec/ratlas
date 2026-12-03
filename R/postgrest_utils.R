@@ -60,7 +60,7 @@ postgrest_read_paged <- function(url, query, header, body = NULL,
                        limit = min(page_size, total - offset))
   })
 
-  debug <- isTRUE(as.logical(Sys.getenv("DEBUG")))
+  debug <- isTRUE(as.logical(Sys.getenv("RATLAS_DEBUG")))
   max_active <- if (debug) 1L else max(1L, min(max_active, n_pages))
 
   responses <- httr2::req_perform_parallel(

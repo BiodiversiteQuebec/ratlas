@@ -28,7 +28,8 @@ Imports:
     httr2 (>= 1.0.0),
     EML,
     uuid,
-    tibble
+    tibble,
+    utils
 Suggests: 
     testthat (>= 3.0.0),
     knitr,
