@@ -79,7 +79,7 @@ postgrest_read_paged <- function(url, query, header, body = NULL,
       httr2::req_retry(max_tries = 1, is_transient = \(resp) FALSE)
   })
 
-  debug <- isTRUE(as.logical(Sys.getenv("DEBUG")))
+  debug <- isTRUE(as.logical(Sys.getenv("RATLAS_DEBUG")))
   max_active <- if (debug) 1L else max(1L, min(max_active, n_pages))
 
   # on_error = "stop": the first failed page raises its httr2 error
