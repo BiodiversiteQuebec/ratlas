@@ -61,7 +61,9 @@ get_observations <- function(id_observations = NULL, year = NULL,
   if (!is.null(year)) filters$year_obs <- year
   if (!is.null(id_datasets)) filters$id_datasets <- id_datasets
   if (!is.null(id_taxa_obs)) filters$id_taxa_obs <- id_taxa_obs
-  filters$order <- "id_observations"
+  # The key always ends the order, so ties in a user order can't make pages
+  # overlap or miss rows, see postgrest_read_paged()
+  filters$order <- paste(c(filters$order, "id_observations"), collapse = ",")
 
   # Safeguard if any parameters are provided empty
   if (!is.null(id_regions) && length(id_regions) == 0) stop("Bad input: empty value for id_regions")
