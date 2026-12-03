@@ -26,10 +26,11 @@ format_header <- function(schema, token = ATLAS_API_TOKEN(), method = "GET") {
   }
 
   header <- list(
-    Authorization = paste("Bearer", token),
     `User-Agent` = USER_AGENT(), # defined in zzz.R
     `Content-type` = "application/json;charset=UTF-8"
   )
+
+  if (isTRUE(nzchar(token))) header$Authorization <- paste("Bearer", token)
 
   header[[profile_key]] <- schema
 
