@@ -6,6 +6,7 @@
 * within_quebec deprecated, as only quebec observations are included
 * get_timeseries() function removed
 * db_read_table() and db_call_function() are now internal functions
+* get_observations() no longer accepts dot-prefixed internal options (e.g. `.page_limit`, `.token`) through `...`
 
 ## New features
 

@@ -99,6 +99,11 @@ postgrest_escape <- function(x) {
 }
 
 postgrest_query_filter <- function(parameters) {
+  # Dot-prefixed names are function options (.page_limit, .token, ...), never
+  # column filters. Fail rather than sending them in the URL.
+  unsupported <- grep("^\\.", names(parameters), value = TRUE)
+  if (length(unsupported) > 0) stop("Bad input: unsupported argument(s): ", paste(unsupported, collapse = ", "))
+
   for (name in names(parameters)) {
     if (name == "select" && length(parameters[[name]]) > 1) {
       parameters[[name]] <- paste0(parameters[[name]], collapse = ",")
