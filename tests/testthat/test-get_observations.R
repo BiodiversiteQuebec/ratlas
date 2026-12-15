@@ -57,12 +57,6 @@ test_that("get_regions() ids can be passed to get_observations()", {
   testthat::expect_setequal(from_df$id_observations, from_id$id_observations)
 })
 
-test_that("no limit fetches every page without duplicates", {
-  results <- get_observations(id_taxa_obs = 929577, year_obs = 2008, .page_limit = 100)
-  testthat::expect_true(nrow(results) > 100)
-  testthat::expect_equal(anyDuplicated(results$id_observations), 0)
-})
-
 # Polygon filter
 sherbrooke <- sf::st_as_sfc(sf::st_bbox(
   c(xmin = -72.0, ymin = 45.35, xmax = -71.8, ymax = 45.45), crs = 4326
@@ -141,3 +135,9 @@ test_that("calling without any filter or limit is rejected", {
   testthat::expect_error(get_observations(), "at least one filter")
   testthat::expect_error(get_observations(geometry = FALSE), "at least one filter")
 })
+
+test_that("dot-prefixed arguments are rejected", {
+  testthat::expect_error(get_observations(id_taxa_obs = 929577, .page_limit = 100), "unsupported argument")
+  testthat::expect_error(get_observations(polygon = sherbrooke, .token = "secret"), "unsupported argument")
+})
+
