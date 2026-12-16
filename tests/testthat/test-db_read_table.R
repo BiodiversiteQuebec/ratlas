@@ -32,7 +32,7 @@ test_that("offset is applied across pages", {
 })
 
 test_that("offset without limit returns remaining rows", {
-  n_total <- nrow(db_read_table(table_name = "taxa_obs", select = "id"))
+  n_total <- nrow(db_read_table(table_name = "taxa_obs", select = "id", order = "id"))
   results <- db_read_table(table_name = "taxa_obs", select = "id",
                            order = "id", offset = n_total - 3)
   testthat::expect_equal(nrow(results), 3)
