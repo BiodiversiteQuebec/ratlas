@@ -32,3 +32,10 @@ test_that("paginated function call fetches every page without duplicates", {
   expect_true(nrow(results) > 100)
   expect_equal(anyDuplicated(results$id_observations), 0)
 })
+
+test_that("limit is applied on non-paginated calls", {
+  data <- db_call_function("get_taxa_from_group", schema = "api",
+                           taxa_group_short = "AMPHIBIANS",
+                           .filters = list(limit = 5))
+  expect_equal(nrow(data), 5)
+})
