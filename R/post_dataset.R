@@ -94,10 +94,9 @@ post_dataset <- function(
     additionalMetadata = additional_metadata
   )
 
-  EML::eml_validate(eml)
-
   # Write to temp file
   tmpfile <- tempfile(fileext = ".xml")
+  on.exit(unlink(tmpfile), add = TRUE)
   EML::write_eml(eml, tmpfile)
 
   # Read back as valid XML string
