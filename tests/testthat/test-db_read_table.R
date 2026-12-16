@@ -1,11 +1,11 @@
 test_that("taxa endpoint works", {
-  results <- db_read_table(table_name = "taxa_obs")
+  results <- db_read_table(table_name = "taxa", schema = "api", order = "id_taxa_obs", limit = 20000)
   testthat::expect_type(results, "list")
   testthat::expect_true(nrow(results) > 100)
 })
 
 test_that("pagination works", {
-  results <- db_read_table(table_name = "taxa_obs", .page_limit = 100)
+  results <- db_read_table(table_name = "taxa", schema = "api", order = "id_taxa_obs", limit = 20000, .page_limit = 100)
   testthat::expect_true(nrow(results) > 1000)
 })
 

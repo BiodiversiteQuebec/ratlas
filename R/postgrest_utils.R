@@ -58,6 +58,13 @@ postgrest_read_paged <- function(url, query, header, body = NULL,
 
   if (total == 0) return(tibble::tibble())
 
+  # Pages are cut with offset, which is only reliable if rows come in a fixed
+  # order: without one, Postgres can return rows in a different order for each
+  # page, so rows could be duplicated or missing. Callers set the table key.
+  if (total > page_limit && is.null(query$order)) {
+    stop("Paginated request without `order`: pages could overlap or miss rows")
+  }
+
   n_pages <- ceiling(total / page_limit)
   page_size <- min(page_limit, total)
 

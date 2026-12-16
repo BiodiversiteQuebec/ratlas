@@ -86,3 +86,15 @@ test_that("Different input parameters return same columns", {
   testthat::expect_identical(names(get_taxa(scientific_name = "Dryobates villosus")), cols)
   testthat::expect_identical(names(get_taxa(group_name = "AMPHIBIANS")), cols)
 })
+
+test_that("taxa by id are requested in a stable order", {
+  # Mocked, nothing is sent: records the URL of every request (count and pages)
+  urls <- character()
+  mock <- function(req) {
+    urls <<- c(urls, req$url)
+    httr2::response(200, headers = list("content-type" = "application/json", "Content-Range" = "0-0/1"),
+                    body = charToRaw("[]"))
+  }
+  httr2::with_mocked_responses(mock, get_taxa(id_taxa_obs = c(188, 201)))
+  testthat::expect_true(all(grepl("order=id_taxa_obs", urls, fixed = TRUE)))
+})
