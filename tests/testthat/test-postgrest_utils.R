@@ -113,5 +113,10 @@ test_that("a failed page stops the paginated download instead of retrying", {
       postgrest_read_paged(DUMMY_URL, query = list(order = "id"), header = list(), limit = 20, page_limit = 10)
     ),
     class = "httr2_http_503"
+
+test_that("dot-prefixed names are never sent as query filters", {
+  testthat::expect_error(
+    postgrest_query_filter(list(year_obs = 2020, .token = "secret")),
+    "unsupported argument\\(s\\): .token"
   )
 })
