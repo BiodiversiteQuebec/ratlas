@@ -11,7 +11,7 @@ ATLAS_API_V4_HOST <- function() {
 
 ATLAS_API_TOKEN <- function() Sys.getenv("ATLAS_API_TOKEN")
 
-USER_AGENT <- function() "ratlas"
+USER_AGENT <- function() paste0("ratlas/", utils::packageVersion("ratlas"))
 
 SCHEMA_VALUES <- c("public", "api", "atlas_api")
 WRITE_SCHEMA_VALUES <- c("public", "api", "atlas_api", "indicators")
