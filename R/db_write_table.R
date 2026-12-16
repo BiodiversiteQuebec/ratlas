@@ -12,16 +12,13 @@
 #' names as attributes or multiple records as a `data.frame` with attributes as
 #' columns with attibutes corresponding to the destination column tables.
 #' @param ... `character` or `numeric` scalar or vector.
-#' Additional parameters to provide to the request. May correspond to postgrest
-#' http request parameters and syntax.
+#' Additional query parameters to provide to the request. May correspond to
+#' postgrest http request parameters and syntax.
 #' @param schema `character` Schema from the database where is located the data
 #' object is located. Can be either `public`, `api`, `atlas_api` or `indicators`.
-#' @param .page_limit `integer` Count of objects returned through pagination
 #' @param .host  `character` Atlas API host url
 #' @param .token  `character` Bearer token providing access to the web api
 #' @param .header `list` Additional headers to provide to the request.
-#' @param .cores `integer` default `4`. Number of cores used to parallelize and
-#' improve rapidity
 #'
 #' @noRd
 
@@ -32,7 +29,6 @@ db_write_table <- function(
     schema = "public",
     .host = ATLAS_API_V4_HOST(),
     .token = ATLAS_API_TOKEN(),
-    .page_limit = 50000,
     .header = list()) {
 
   # Argument validation
@@ -49,35 +45,10 @@ db_write_table <- function(
   # Overrride default header with user provided ones
   header <- modifyList(header, .header)
 
-  # Post to the database
-  response <-  postgrest_post(url = url, header = header, data = data, params = list(...), page_limit = .page_limit)
-
-  # Check response for error
-  postgrest_stop_if_err(response)
-
-  # Parse response using
-  out <- postgrest_resp_to_data(response)
-
-  return(out)
-}
-
-
-postgrest_post <- function(url, header, data, params = list(), page_limit = NULL) {
-  # Update params with page limit
-  if (!is.null(page_limit)) {
-    params$limit <- page_limit
-  }
-
-  # Prepare the request
-  req <- httr2::request(url) |>
-    httr2::req_headers(!!!header) |>
-    httr2::req_url_query(!!!params) |>
-    httr2::req_body_json(data, na = "null")
-
-  # Make the request
-  response <- req |>
-    httr2::req_error(is_error = \(resp) FALSE) |> # Disable error throwing and catch it after
+  # Post to the database (the JSON body makes it a POST).
+  # No retry: an insert sent twice could insert the rows twice
+  response <- postgrest_request(url, header, query = list(...), body = data, na = "null") |>
     httr2::req_perform()
 
-  return(response)
+  postgrest_resp_to_data(response)
 }

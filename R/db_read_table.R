@@ -50,8 +50,7 @@ db_read_table <- function(table_name,
   url <- format_url(endpoint = table_name, host = .host)
 
   # Prepare query parameters
-  query <- postgrest_query_filter(list(...))
-  if (!is.null(select)) query$select <- paste0(select, collapse = ",")
+  query <- postgrest_query_filter(list(..., select = select))
 
   # Prepare header parameters
   header <- format_header(schema, token = .token, method = "GET")
