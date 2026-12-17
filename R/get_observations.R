@@ -47,6 +47,11 @@ get_observations <- function(id_observations = NULL, year = NULL,
   unsupported <- grep("^\\.", names(list(...)), value = TRUE)
   if (length(unsupported) > 0) stop("Bad input: unsupported argument(s): ", paste(unsupported, collapse = ", "))
 
+  check_inputs(list(id_observations = id_observations, year = year,
+                    id_datasets = id_datasets, id_taxa_obs = id_taxa_obs,
+                    id_regions = id_regions, polygon = polygon, ...),
+               names(match.call()))
+
   # Verify that conflicting parameters are not provided together
   if (!is.null(id_regions) && !is.null(polygon)) stop("Bad input: use either `id_regions` or `polygon`, not both")
 
@@ -59,14 +64,6 @@ get_observations <- function(id_observations = NULL, year = NULL,
     "Bad input: `id_datasets` must be character"     = is.null(id_datasets) || is.character(id_datasets)
   )
 
-  # Safeguard if any parameters are provided empty
-  if (!missing(id_observations) && length(id_observations) == 0) stop("Bad input: empty value for id_observations")
-  if (!missing(year) && length(year) == 0) stop("Bad input: empty value for year")
-  if (!missing(id_datasets) && length(id_datasets) == 0) stop("Bad input: empty value for id_datasets")
-  if (!missing(id_taxa_obs) && length(id_taxa_obs) == 0) stop("Bad input: empty value for id_taxa_obs")
-  if (!missing(id_regions) && length(id_regions) == 0) stop("Bad input: empty value for id_regions")
-  if (!missing(polygon) && length(polygon) == 0) stop("Bad input: empty value for polygon")
-
   # Build the filters
   filters <- list(...)
   if (!is.null(id_observations)) filters$id_observations <- id_observations
@@ -74,10 +71,6 @@ get_observations <- function(id_observations = NULL, year = NULL,
   if (!is.null(id_datasets)) filters$id_datasets <- id_datasets
   if (!is.null(id_taxa_obs)) filters$id_taxa_obs <- id_taxa_obs
   filters$order <- paste(c(filters$order, "id_observations"), collapse = ",")
-
-  # Same safeguard for the filters given in `...`
-  empty <- names(Filter(function(v) length(v) == 0, filters))
-  if (length(empty) > 0) stop("Bad input: empty value for ", paste(empty, collapse = ", "))
 
   # Safeguard against downloading the whole table (~50M rows) by accident
   column_filters <- setdiff(names(filters), POSTGREST_QUERY_PARAMETERS)

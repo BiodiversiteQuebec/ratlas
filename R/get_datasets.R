@@ -33,8 +33,7 @@ get_datasets <- function(
   id_datasets = NULL,
   ...
 ) {
-  # Safeguard if any parameters are provided empty
-  if (!missing(id_datasets) && length(id_datasets) == 0) stop("Bad input: empty value for id_datasets")
+  check_inputs(list(id_datasets = id_datasets, ...), names(match.call()))
 
   # Build the query
   query <- list(...)
@@ -42,10 +41,6 @@ get_datasets <- function(
   query$schema <- "api"
   if (!is.null(id_datasets)) query$id_datasets <- id_datasets
   query$order <- paste(c(query$order, "id_datasets"), collapse = ",")
-
-  # Same safeguard for the filters given in `...`
-  empty <- names(Filter(function(v) length(v) == 0, query))
-  if (length(empty) > 0) stop("Bad input: empty value for ", paste(empty, collapse = ", "))
 
   do.call(db_read_table, query)
 }

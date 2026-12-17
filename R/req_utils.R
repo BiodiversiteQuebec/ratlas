@@ -36,3 +36,13 @@ format_header <- function(schema, token = ATLAS_API_TOKEN(), method = "GET") {
 
   return(header)
 }
+
+# `supplied`: names of the arguments the user gave, so defaults are not checked
+check_inputs <- function(args, supplied) {
+  args <- args[names(args) %in% supplied]
+  empty <- names(args)[lengths(args) == 0]
+  has_na <- names(Filter(\(x) is.atomic(x) && anyNA(x), args))
+
+  if (length(empty) > 0) stop("Bad input: empty value for ", paste(empty, collapse = ", "), call. = FALSE)
+  if (length(has_na) > 0) stop("Bad input: NA value in ", paste(has_na, collapse = ", "), call. = FALSE)
+}

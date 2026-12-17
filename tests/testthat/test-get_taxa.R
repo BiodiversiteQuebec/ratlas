@@ -6,6 +6,14 @@ test_that("get taxa fails with non accepted group_name value", {
   testthat::expect_error(get_taxa(group_name = "Amphibiens"), regexp = "Bad input")
 })
 
+test_that("empty and NA values are rejected", {
+  testthat::expect_error(get_taxa(id_taxa_obs = integer(0)), "empty value for id_taxa_obs")
+  testthat::expect_error(get_taxa(group_name = character(0)), "empty value for group_name")
+  testthat::expect_error(get_taxa(group_name = "BIRDS", rank = NULL), "empty value for rank")
+  testthat::expect_error(get_taxa(id_taxa_obs = c(188, NA)), "NA value in id_taxa_obs")
+  testthat::expect_error(get_taxa(scientific_name = c("Canis", NA)), "NA value in scientific_name")
+})
+
 test_that("Bad name errors with no match and no warnings", {
   testthat::expect_no_warning(
     testthat::expect_error(get_taxa(scientific_name = "Binto"), regexp = "No match found for Binto")

@@ -15,6 +15,10 @@ test_that("empty values are rejected", {
   testthat::expect_error(get_datasets(id_datasets = character(0)), "empty value for id_datasets")
 })
 
+test_that("NA values are rejected", {
+  testthat::expect_error(get_datasets(id_datasets = NA), "NA value in id_datasets")
+})
+
 test_that("datasets are requested in a stable order", {
   # Mocked, nothing is sent: records the URL of every request (count and pages)
   urls <- character()

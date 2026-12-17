@@ -142,6 +142,16 @@ test_that("empty values are rejected", {
   testthat::expect_error(get_observations(polygon = NULL, year = 2020), "empty value for polygon")
 })
 
+test_that("NA values are rejected", {
+  testthat::expect_error(get_observations(year = NA), "NA value in year$")
+  testthat::expect_error(get_observations(id_regions = c(858284, NA)), "NA value in id_regions")
+  testthat::expect_error(get_observations(year = 2020, month_obs = NA), "NA value in month_obs")
+
+  # NA in the attributes of an sf polygon is fine
+  polygon <- sf::st_sf(name = NA, geometry = sherbrooke)
+  testthat::expect_no_error(check_inputs(list(polygon = polygon), "polygon"))
+})
+
 test_that("wrong argument types are rejected", {
   testthat::expect_error(get_observations(id_taxa_obs = "983253"), "must be numeric")
 })

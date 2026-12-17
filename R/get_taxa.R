@@ -48,6 +48,11 @@ get_taxa <- function(
   vernacular_name = NULL,
   ...
 ) {
+  check_inputs(list(id_taxa_obs = id_taxa_obs, group_name = group_name,
+                    scientific_name = scientific_name,
+                    vernacular_name = vernacular_name, ...),
+               names(match.call()))
+
   filters <- list(...)
 
   n_inputs <- sum(!vapply(list(id_taxa_obs, group_name, scientific_name, vernacular_name), is.null, logical(1)))

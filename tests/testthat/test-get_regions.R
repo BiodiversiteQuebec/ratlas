@@ -35,6 +35,10 @@ test_that("empty values are rejected", {
   expect_error(get_regions(type = "admin", scale = NULL), "empty value for scale")
 })
 
+test_that("NA values are rejected", {
+  expect_error(get_regions(id_regions = c(858284, NA)), "NA value in id_regions")
+})
+
 test_that("regions are requested in a stable order", {
   # Mocked, nothing is sent: records the URL of every request (count and pages)
   urls <- character()
