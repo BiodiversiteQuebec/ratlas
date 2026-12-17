@@ -37,10 +37,8 @@ get_regions <- function(
   geometry = TRUE,
   ...
 ) {
-  # Safeguard if any parameters are provided empty
-  if (!missing(id_regions) && length(id_regions) == 0) stop("Bad input: empty value for id_regions")
-  if (!missing(type) && length(type) == 0) stop("Bad input: empty value for type")
-  if (!missing(scale) && length(scale) == 0) stop("Bad input: empty value for scale")
+  check_inputs(list(id_regions = id_regions, type = type, scale = scale, ...),
+               names(match.call()))
 
   # Build the query
   query <- list(...)
@@ -50,11 +48,6 @@ get_regions <- function(
   if (!is.null(type)) query$type <- type
   if (!is.null(scale)) query$scale <- scale
   query$order <- paste(c(query$order, "id_regions"), collapse = ",")
-
-  # Same safeguard for the filters given in `...`
-  empty <- names(Filter(function(v) length(v) == 0, query))
-  if (length(empty) > 0) stop("Bad input: empty value for ", paste(empty, collapse = ", "))
-
   query$output_geometry <- geometry
 
   if (!geometry && is.null(query$select)) {
