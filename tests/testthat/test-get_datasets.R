@@ -9,6 +9,12 @@ test_that("filter by id works", {
   testthat::expect_true(nrow(get_datasets(id_datasets = c("adb12ba6-4e55-4e4a-8a63-235c48be7865", "94890ff9-7da0-4547-88e2-98054e7e3c4f"))) == 2)
 })
 
+test_that("empty values are rejected", {
+  # These fail before any request is sent
+  testthat::expect_error(get_datasets(id_datasets = NULL), "empty value for id_datasets")
+  testthat::expect_error(get_datasets(id_datasets = character(0)), "empty value for id_datasets")
+})
+
 test_that("datasets are requested in a stable order", {
   # Mocked, nothing is sent: records the URL of every request (count and pages)
   urls <- character()
