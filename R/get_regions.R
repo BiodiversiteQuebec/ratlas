@@ -55,10 +55,9 @@ get_regions <- function(
   empty <- names(Filter(function(v) length(v) == 0, query))
   if (length(empty) > 0) stop("Bad input: empty value for ", paste(empty, collapse = ", "))
 
-  if (geometry) {
-    query$output_geometry <- TRUE
-  } else {
-    query$output_geometry <- FALSE
+  query$output_geometry <- geometry
+
+  if (!geometry && is.null(query$select)) {
     query$select <- c("id_regions", "type", "name", "scale",
                       "scale_description_fr", "scale_description_en",
                       "updated_at", "id_datasets")

@@ -33,6 +33,13 @@ test_that("no geometry", {
   testthat::expect_type(results, "list")
   testthat::expect_false("sf" %in% class(results))
   testthat::expect_true(nrow(results) == 10)
+  testthat::expect_false(any(grepl("^geom", names(results))))
+})
+
+test_that("no geometry with a user select returns only the selected columns", {
+  results <- get_observations(limit = 10, geometry = FALSE, select = c("id_observations", "year_obs"))
+  testthat::expect_false("sf" %in% class(results))
+  testthat::expect_setequal(names(results), c("id_observations", "year_obs"))
 })
 
 # Test with id_regions as parameter
@@ -162,6 +169,25 @@ test_that("a user order is kept, with id_observations to break ties", {
   urls <- character()
   httr2::with_mocked_responses(mock, get_observations(id_taxa_obs = 1, order = c("year_obs", "month_obs.desc")))
   testthat::expect_equal(orders(), "year_obs,month_obs.desc,id_observations")
+})
+
+test_that("a user select is kept without geometry, for every type of request", {
+  # Mocked, nothing is sent: records the URL of every request (count and pages)
+  urls <- character()
+  mock <- function(req) {
+    urls <<- c(urls, req$url)
+    httr2::response(200, headers = list("content-type" = "application/json", "Content-Range" = "0-0/1"),
+                    body = charToRaw("[]"))
+  }
+  columns <- c("id_observations", "year_obs")
+  httr2::with_mocked_responses(mock, {
+    get_observations(year = 2020, geometry = FALSE, select = columns)
+    get_observations(year = 2020, geometry = FALSE, select = columns, id_regions = 858284)
+    get_observations(year = 2020, geometry = FALSE, select = columns, polygon = sherbrooke)
+  })
+  # Any other request, e.g. the one listing the columns, would have no select
+  selects <- unique(lapply(unname(urls), \(u) httr2::url_parse(u)$query$select))
+  testthat::expect_equal(selects, list("id_observations,year_obs"))
 })
 
 test_that("dot-prefixed arguments are rejected", {

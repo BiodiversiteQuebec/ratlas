@@ -85,7 +85,7 @@ get_observations <- function(id_observations = NULL, year = NULL,
     stop("Bad input: provide at least one filter or a `limit` (e.g. `limit = 100` for a sample)")
   }
 
-  if (!geometry) {
+  if (!geometry && is.null(filters$select)) {
     sample <- db_read_table("observations_public", schema = "api", limit = 1)
     filters$select <- grep("^geom", colnames(sample), value = TRUE, invert = TRUE)
   }

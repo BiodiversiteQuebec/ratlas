@@ -21,6 +21,12 @@ test_that("Exclude geometry works", {
   expect_true(all(class(results) != "sf"))
 })
 
+test_that("no geometry with a user select returns only the selected columns", {
+  results <- get_regions(id_regions = 858284, geometry = FALSE, select = c("id_regions", "name"))
+  expect_false("sf" %in% class(results))
+  expect_setequal(names(results), c("id_regions", "name"))
+})
+
 test_that("empty values are rejected", {
   # These fail before any request is sent
   expect_error(get_regions(id_regions = NULL), "empty value for id_regions")
