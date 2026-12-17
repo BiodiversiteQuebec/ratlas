@@ -21,6 +21,14 @@ test_that("Exclude geometry works", {
   expect_true(all(class(results) != "sf"))
 })
 
+test_that("empty values are rejected", {
+  # These fail before any request is sent
+  expect_error(get_regions(id_regions = NULL), "empty value for id_regions")
+  expect_error(get_regions(id_regions = integer(0)), "empty value for id_regions")
+  expect_error(get_regions(type = NULL), "empty value for type")
+  expect_error(get_regions(type = "admin", scale = NULL), "empty value for scale")
+})
+
 test_that("regions are requested in a stable order", {
   # Mocked, nothing is sent: records the URL of every request (count and pages)
   urls <- character()

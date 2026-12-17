@@ -7,6 +7,7 @@
 * get_timeseries() function removed
 * db_read_table() and db_call_function() are now internal functions
 * get_observations() no longer accepts dot-prefixed internal options (e.g. `.page_limit`, `.token`) through `...`
+* `get_observations()`, `get_regions()` and `get_datasets()` now fail when an argument is given as `NULL` or empty, instead of ignoring the filter and downloading more rows than expected. Leave the argument out for no filter.
 
 ## New features
 

@@ -33,16 +33,19 @@ get_datasets <- function(
   id_datasets = NULL,
   ...
 ) {
+  # Safeguard if any parameters are provided empty
+  if (!missing(id_datasets) && length(id_datasets) == 0) stop("Bad input: empty value for id_datasets")
+
+  # Build the query
   query <- list(...)
   query$table_name <- "datasets"
   query$schema <- "api"
-  # The key always ends the order, so ties in a user order can't make pages
-  # overlap or miss rows, see postgrest_read_paged()
+  if (!is.null(id_datasets)) query$id_datasets <- id_datasets
   query$order <- paste(c(query$order, "id_datasets"), collapse = ",")
 
-  if (! is.null(id_datasets)) {
-    query$id_datasets <- id_datasets
-  }
+  # Same safeguard for the filters given in `...`
+  empty <- names(Filter(function(v) length(v) == 0, query))
+  if (length(empty) > 0) stop("Bad input: empty value for ", paste(empty, collapse = ", "))
 
   do.call(db_read_table, query)
 }

@@ -37,24 +37,23 @@ get_regions <- function(
   geometry = TRUE,
   ...
 ) {
+  # Safeguard if any parameters are provided empty
+  if (!missing(id_regions) && length(id_regions) == 0) stop("Bad input: empty value for id_regions")
+  if (!missing(type) && length(type) == 0) stop("Bad input: empty value for type")
+  if (!missing(scale) && length(scale) == 0) stop("Bad input: empty value for scale")
+
+  # Build the query
   query <- list(...)
   query$table_name <- "regions"
   query$schema <- "api"
-  # The key always ends the order, so ties in a user order can't make pages
-  # overlap or miss rows, see postgrest_read_paged()
+  if (!is.null(id_regions)) query$id_regions <- id_regions
+  if (!is.null(type)) query$type <- type
+  if (!is.null(scale)) query$scale <- scale
   query$order <- paste(c(query$order, "id_regions"), collapse = ",")
 
-  if (! is.null(id_regions)) {
-    query$id_regions <- id_regions
-  }
-
-  if (! is.null(type)) {
-    query$type <- type
-  }
-
-  if (! is.null(scale)) {
-    query$scale <- scale
-  }
+  # Same safeguard for the filters given in `...`
+  empty <- names(Filter(function(v) length(v) == 0, query))
+  if (length(empty) > 0) stop("Bad input: empty value for ", paste(empty, collapse = ", "))
 
   if (geometry) {
     query$output_geometry <- TRUE

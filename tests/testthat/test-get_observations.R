@@ -125,6 +125,14 @@ test_that("polygon and id_regions cannot be combined", {
 test_that("empty values are rejected", {
   testthat::expect_error(get_observations(id_taxa_obs = integer(0)), "empty value for id_taxa_obs")
   testthat::expect_error(get_observations(month_obs = NULL), "empty value for month_obs")
+
+  # A NULL named argument must not be ignored when another filter is given
+  testthat::expect_error(get_observations(id_observations = NULL, year = 2020), "empty value for id_observations")
+  testthat::expect_error(get_observations(id_taxa_obs = NULL, year = 2020), "empty value for id_taxa_obs")
+  testthat::expect_error(get_observations(id_datasets = NULL, year = 2020), "empty value for id_datasets")
+  testthat::expect_error(get_observations(year = NULL, id_taxa_obs = 983253), "empty value for year$")
+  testthat::expect_error(get_observations(id_regions = NULL, year = 2020), "empty value for id_regions")
+  testthat::expect_error(get_observations(polygon = NULL, year = 2020), "empty value for polygon")
 })
 
 test_that("wrong argument types are rejected", {
