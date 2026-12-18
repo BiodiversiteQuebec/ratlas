@@ -45,6 +45,15 @@ test_that("self-intersecting polygon is repaired", {
   testthat::expect_true(sf::st_is_valid(sf::st_as_sfc(wkt, crs = 4326)))
 })
 
+test_that("zero-area polygons are ignored with a warning", {
+  box <- sherbrooke_box()
+  sliver <- make_poly(rbind(c(-71, 45), c(-70.9, 45), c(-71, 45), c(-71, 45)))
+
+  testthat::expect_warning(wkt <- as_wkt_polygon(c(box, sliver)), "Feature\\(s\\) 2 of `polygon` have no area")
+  testthat::expect_equal(wkt, as_wkt_polygon(box))
+  testthat::expect_error(as_wkt_polygon(sliver), "has no area")
+})
+
 test_that("bad inputs are rejected", {
   box <- sherbrooke_box()
   testthat::expect_error(as_wkt_polygon(sf::st_set_crs(box, NA)), "no CRS")
